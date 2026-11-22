@@ -20,6 +20,12 @@ body[data-t="blue"]{--bg:#12141a;--card:#1c202b;--card2:#2a2f3d;--line:#323849;-
 body[data-t="light"]{--bg:#eef0f3;--card:#ffffff;--card2:#e1e5ea;--line:#cfd5dc;--txt:#111111;--mut:#5f6b78;--red:#d41f2d;--grn:#0e7c3a;--gold:#c77d00;--s:#5b6878;--sp:#46505c}
 body[data-t="neon"]{--bg:#07060f;--card:#120f24;--card2:#1d1840;--line:#3a2f7a;--txt:#e8e8ff;--mut:#9a95c9;--red:#ff2d95;--grn:#8a2be2;--gold:#00e5ff;--s:#2a1e55;--sp:#1d1840}
 body[data-t="pub"]{--bg:#1e140d;--card:#3a2616;--card2:#4a3220;--line:#6b4423;--txt:#f3e3c3;--mut:#b89a75;--red:#a3261f;--grn:#2e7d4f;--gold:#e0a526;--s:#5a3b22;--sp:#4a3220}
+body[data-t="hud"]{--bg:#03090d;--card:rgba(0,229,255,.05);--card2:rgba(0,229,255,.1);--line:rgba(0,229,255,.35);--txt:#d8fbff;--mut:#5fa9b5;--red:#ff3b5c;--grn:#00c2a8;--gold:#00e5ff;--s:#0b2a33;--sp:#071c22}
+body[data-t="hud"]{background:radial-gradient(ellipse at 50% 0,#06222b 0,#03090d 70%) fixed}
+body[data-t="hud"]::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:99;background:repeating-linear-gradient(0deg,rgba(0,229,255,.035) 0 1px,transparent 1px 3px)}
+body[data-t="hud"] .card,body[data-t="hud"] .big,body[data-t="hud"] .box{border:1px solid var(--line);box-shadow:0 0 14px rgba(0,229,255,.12),inset 0 0 18px rgba(0,229,255,.05);border-radius:4px;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px))}
+body[data-t="hud"] h2,body[data-t="hud"] h3,body[data-t="hud"] .sec{text-transform:uppercase;letter-spacing:.12em;text-shadow:0 0 8px rgba(0,229,255,.6)}
+body[data-t="hud"] .btn.pri,body[data-t="hud"] .btn.alt{background:transparent;color:var(--gold);border:1px solid var(--gold);box-shadow:0 0 10px rgba(0,229,255,.35);text-transform:uppercase;letter-spacing:.08em}
 body[data-t="sukno"]{--bg:#0c2a1a;--card:#14442a;--card2:#1c5636;--line:#2e7d4f;--txt:#e9f5ec;--mut:#a6cdb2;--red:#d41f2d;--grn:#2e9e5b;--gold:#f5d63d;--s:#1f5a3a;--sp:#173f29}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--txt);font-family:Inter,system-ui,sans-serif}
@@ -224,9 +230,9 @@ const FIREBASE_CONFIG = {
 
 const ORDER=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5];
 const PCOL=['#f4b942','#3fa7ff','#ff4fa3','#4cd17a'];
-const THEMES=[['dark','Ciemny (domyślny)'],['classic','Klasyczna tarcza'],['blue','Ciemny niebieski'],['light','Jasny'],['neon','Neon'],['pub','Pub (drewno i złoto)'],['sukno','Sukno (zielony stół)']];
+const THEMES=[['dark','Ciemny (domyślny)'],['classic','Klasyczna tarcza'],['blue','Ciemny niebieski'],['light','Jasny'],['neon','Neon'],['pub','Pub (drewno i złoto)'],['sukno','Sukno (zielony stół)'],['hud','HUD (futurystyczny)']];
 const S={screen:'home',prev:'home',
-  cfg:{mode:'x01',start:501,doubleOut:true,rounds:7,legs:1,sets:1,bull:'match',count:2,names:['','','',''],theme:'dark',voiceMode:'free',speak:true,myName:''},
+  cfg:{mode:'x01',start:501,doubleOut:true,rounds:7,legs:1,sets:1,bull:'match',count:2,names:['','','',''],theme:'dark',voiceMode:'free',speak:true,myName:'',voiceURI:'',rate:1.05,caller:true},
   game:null,hist:[],session:[],modal:null,statMode:'game',statPlayer:null,lastMsg:'',segInfo:null,
   say:null,match:null,rank:[],online:null,room:null,micOn:false,heard:'',txt:'',err:'',fbText:''};
 const LS={get(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
@@ -308,7 +314,7 @@ function finish(){
   else if(m.over&&m.toWin>1)setSay(g.winner,'Koniec meczu. Wygrywa '+m.winner+', '+lst);
   else if(m.setWon)setSay(g.winner,'Set dla '+m.setWon+'. Sety '+sst);
   else if(m.toWin>1||ST>1)setSay(g.winner,(g.tie?'Remis w legu':'Leg dla '+g.players[g.winner].name)+'. Stan '+lst);
-  if(m.over)recordRank();
+  if(m.over){recordRank();tourResult()}
   S.modal=m.over?'win':'leg';
 }
 /* ranking: najlepsze średnie z meczów 501 – zapisywany na tym telefonie */
@@ -380,7 +386,17 @@ function unwin(){
   if(m){if(m.over){S.rank=S.rank.filter(r=>r.mid!==m.id);LS.set('darts_rank',S.rank)}
     if(m.prev)S.match=JSON.parse(m.prev)}
 }
-function nextName(){const g=S.game;return g.players.length>1?' Teraz '+g.players[g.cur].name:''}
+/* zapowiedź następnego gracza – w stylu sędziego: ile zostało + podpowiedź zakończenia */
+function sayKey(k){if(k==='50')return'bull';if(k==='25')return'dwadzieścia pięć';if(k[0]==='T')return'triple '+k.slice(1);if(k[0]==='D')return'double '+k.slice(1);return k.slice(1)}
+function nextName(){
+  const g=S.game,p=g.players[g.cur],multi=g.players.length>1;
+  let t=multi?' Teraz '+p.name+'.':'';
+  if(S.cfg.caller&&!isSh(g)&&p.score>0){
+    const co=p.score<=170?checkout(p.score,3,g.doubleOut):null;
+    t+=' Zostało '+p.score+(co?', zamykasz: '+co.map(d=>sayKey(d.k)).join(', '):'')+'.';
+  }
+  return t;
+}
 /* cofnij całą turę: bieżącą (jeśli zaczęta) albo poprzednią */
 function undoTurn(){
   if(!S.hist.length){S.heard='Nie ma czego cofać.';render();return}
@@ -514,17 +530,28 @@ function micTest(){
   r.onend=()=>{S.micTest=false;if(!got)S.heard='⚠️ Nic nie usłyszałem – spróbuj jeszcze raz.';render()};
   try{r.start()}catch(e){S.micTest=false;S.heard='Błąd mikrofonu: '+e.message;render()}
 }
-let speaking=false,spkTimer=null;
+let speaking=false,spkTimer=null,VOICES=[];
+/* polskie głosy: najlepsze najpierw (Google / Natural / Neural brzmią najlepiej) */
+function plVoices(){
+  const ss=window.speechSynthesis;if(!ss)return[];
+  const all=ss.getVoices();if(all.length)VOICES=all;
+  const sc=v=>(/google/i.test(v.name)?4:0)+(/natural|neural|online|enhanced|premium/i.test(v.name)?3:0)+(/zosia|ewa|paulina|marek|agnieszka/i.test(v.name)?1:0);
+  return VOICES.filter(v=>/^pl/i.test(v.lang)).sort((a,b)=>sc(b)-sc(a));
+}
+function pickVoice(){const pl=plVoices();return pl.find(v=>v.voiceURI===S.cfg.voiceURI)||pl[0]||null}
+if(window.speechSynthesis){plVoices();speechSynthesis.onvoiceschanged=()=>{plVoices();if(S.screen==='opts')render()}}
 function speak(txt){
   showSaid(txt);
   if(!S.cfg.speak)return;const ss=window.speechSynthesis;if(!ss)return;
   // mikrofon na czas mówienia wyłączamy – na Androidzie inaczej telefon nie czyta
   speaking=true;mute=true;if(rec&&S.micOn)try{rec.abort()}catch(e){}
-  const u=new SpeechSynthesisUtterance(txt);u.lang='pl-PL';u.rate=1.05;
-  const v=ss.getVoices().find(v=>/^pl/i.test(v.lang));if(v)u.voice=v;
+  const u=new SpeechSynthesisUtterance(txt);u.lang='pl-PL';u.rate=+S.cfg.rate||1.05;
+  const v=pickVoice();if(v)u.voice=v;
+  // emocje przy dużych wynikach
+  if(/osiemdziesiąt!|Szanghaj|Wygrywa|zamyka/i.test(txt))u.pitch=1.15;
   let fin=false;const done=()=>{if(fin)return;fin=true;clearTimeout(spkTimer);
     setTimeout(()=>{speaking=false;mute=false;if(rec&&S.micOn)try{rec.start()}catch(e){}},400)};
-  u.onend=done;u.onerror=done;spkTimer=setTimeout(done,7000);
+  u.onend=done;u.onerror=done;spkTimer=setTimeout(done,2500+txt.length*110/(u.rate||1));
   try{ss.cancel();ss.resume();setTimeout(()=>ss.speak(u),150)}catch(e){done()}
 }
 function showSaid(txt){const f=$('said');if(!f)return;const tb=document.querySelector('.gs .turnbar');f.style.top=tb?(tb.getBoundingClientRect().top+tb.offsetHeight/2-24)+'px':'';f.textContent='🔊 '+txt;f.classList.add('show');clearTimeout(f._t);f._t=setTimeout(()=>f.classList.remove('show'),3500)}
@@ -719,6 +746,7 @@ function vHome(){
   <div class="sec">3. Jak gracie?</div>
   <button class="big on1" data-act="online"><span class="bi">🌐</span><div><b>Graj online</b><span>każdy na swoim telefonie · kod pokoju</span></div><span class="arr">›</span></button>
   <button class="big on2" data-act="local"><span class="bi">📱</span><div><b>Na jednym telefonie</b><span>do 4 graczy · podajecie sobie telefon</span></div><span class="arr">›</span></button>
+  <button class="big" style="background:var(--card2);color:var(--txt);border:1px solid var(--line)" data-act="tour"><span class="bi">🏆</span><div><b>Turniej ${S.tour&&!S.tour.champ?'– w trakcie':''}</b><span>8 lub 16 osób · grupy, potem drabinka</span></div><span class="arr">›</span></button>
   ${S.inst?`<button class="btn full" data-act="install">📲 Zainstaluj jako apkę na telefonie</button>`:''}`;
 }
 function vLocal(){
@@ -783,6 +811,10 @@ function vOpts(){
     <label class="lbl">Rozpoznawanie rzutów</label>
     <select data-act2="voiceMode"><option value="free" ${c.voiceMode==='free'?'selected':''}>od razu – mówisz same rzuty</option><option value="cmd" ${c.voiceMode==='cmd'?'selected':''}>dopiero po słowie „wynik”</option></select>
     <div class="toggle" data-act="speakT"><div><b>Czytaj wynik tury na głos</b><div class="mut" style="font-size:12px">„Razem 60”, „Bust”, „Wygrywa…”</div></div><div class="sw ${c.speak?'on':''}"></div></div>
+    <div class="toggle" data-act="callerT"><div><b>Styl sędziego</b><div class="mut" style="font-size:12px">„Teraz Kuba. Zostało 40, zamykasz: double 20”</div></div><div class="sw ${c.caller?'on':''}"></div></div>
+    ${plVoices().length>1?`<label class="lbl">Głos lektora</label><select data-act2="voiceURI">${plVoices().map(v=>`<option value="${esc(v.voiceURI)}" ${(pickVoice()||{}).voiceURI===v.voiceURI?'selected':''}>${esc(v.name)}</option>`).join('')}</select>`:''}
+    <label class="lbl">Tempo mówienia</label>
+    <select data-act2="rate">${[[0.9,'wolno'],[1.05,'normalnie'],[1.2,'szybko'],[1.35,'bardzo szybko']].map(([r,l])=>`<option value="${r}" ${+c.rate===r?'selected':''}>${l}</option>`).join('')}</select>
     <button class="btn full" data-act="vtest">🔊 Sprawdź głos (czy telefon czyta)</button>
     <button class="btn full ${S.micTest?'alt':''}" data-act="mictest">${S.micTest?'🎙 Mów teraz… np. „triple dwadzieścia, dwadzieścia, zero”':'🎤 Sprawdź mikrofon (czy apka rozumie)'}</button>
     <button class="btn full" data-act="tut">❓ Jak to działa (samouczek)</button>
@@ -887,7 +919,8 @@ function vWin(){
   if(rk>=0)sub+=`<div style="margin-top:8px;color:var(--gold)">🏆 Nowy wynik w Top 5 – miejsce ${rk+1}!</div>`;
   return`<div class="modal"><div class="box"><div class="trophy">🏆</div><h2 style="margin:6px 0">${title}</h2>
   <div class="mut">${sub}</div>
-  <button class="btn pri" style="margin-top:16px" data-act="stats">📊 STATYSTYKI</button>
+  ${S.tour&&m&&m.tid?`<button class="btn pri" style="margin-top:16px" data-act="tour">🏆 WRÓĆ DO TURNIEJU</button>`:''}
+  <button class="btn ${S.tour&&m&&m.tid?'':'pri'}" style="margin-top:${S.tour&&m&&m.tid?8:16}px" data-act="stats">📊 STATYSTYKI</button>
   <button class="btn" data-act="rematch">🔁 Rewanż – nowy mecz (ten sam skład)</button>
   ${S.online?(S.online.me===0?'<button class="btn" data-act="tolobby">Wróć do pokoju (zmień grę)</button>':'')+'<button class="btn" data-act="leave">Wyjdź z pokoju</button>':'<button class="btn" data-act="setup">Menu – inna gra / gracze</button>'}
   <button class="btn" data-act="undo">↶ Cofnij ostatnią lotkę</button></div></div>`;
@@ -976,7 +1009,7 @@ function render(){
   const a=$('app'),f=document.activeElement,fid=f&&f.id,pos=f&&f.selectionStart;
   if(S.screen==='setup')S.screen='home';
   const sc=S.screen;
-  const html=sc==='game'&&S.game?vGame():sc==='stats'?vStats():sc==='opts'?vOpts():sc==='online'?vOnline():sc==='lobby'&&S.room?vLobby():sc==='local'?vLocal():sc==='rank'?vRankScreen():vHome();
+  const html=sc==='game'&&S.game?vGame():sc==='stats'?vStats():sc==='opts'?vOpts():sc==='online'?vOnline():sc==='lobby'&&S.room?vLobby():sc==='local'?vLocal():sc==='rank'?vRankScreen():sc==='tour'?vTour():vHome();
   const nav=(sc==='home'||sc==='rank'||(sc==='stats'&&!S.game)||(sc==='opts'&&S.prev!=='game'&&S.prev!=='lobby'))&&!S.online;
   document.body.classList.toggle('hasnav',nav);document.body.classList.toggle('ingame',sc==='game'&&!!S.game);
   const anim=S._ls!==sc;S._ls=sc;
@@ -985,6 +1018,71 @@ function render(){
   if(S.tut!=null)a.innerHTML+=vTut();
   if(fid&&$(fid)){const e=$(fid);e.focus();try{e.setSelectionRange(pos,pos)}catch(x){}}
 }
+
+/* ---------- TURNIEJ: grupy po 4 (każdy z każdym) → 2 najlepszych z grupy → drabinka ---------- */
+S.tour=LS.get('darts_tour');S.tourNames=S.tourNames||'';
+function saveTour(){LS.set('darts_tour',S.tour)}
+const GL='ABCD';
+function tourCreate(names){
+  const p=names.slice().sort(()=>Math.random()-.5),G=p.length/4,groups=[];
+  for(let i=0;i<G;i++)groups.push(p.slice(i*4,i*4+4));
+  const matches=[];const RR=[[0,1],[2,3],[0,2],[1,3],[0,3],[1,2]];
+  RR.forEach(([x,y],k)=>groups.forEach((g,gi)=>matches.push({id:'g'+gi+'_'+k,st:'G',g:gi,a:g[x],b:g[y],w:null,la:0,lb:0})));
+  S.tour={players:p,groups,matches,ko:[],champ:null,cur:null};saveTour();
+}
+function tourTable(gi){
+  const t=S.tour,rows=t.groups[gi].map(n=>({n,m:0,w:0,ld:0}));const f=n=>rows.find(r=>r.n===n);
+  t.matches.filter(m=>m.st==='G'&&m.g===gi&&m.w).forEach(m=>{const A=f(m.a),B=f(m.b);A.m++;B.m++;f(m.w).w++;A.ld+=m.la-m.lb;B.ld+=m.lb-m.la});
+  return rows.sort((x,y)=>y.w-x.w||y.ld-x.ld);
+}
+function tourAdvance(){
+  const t=S.tour;
+  if(!t.ko.length){
+    if(t.matches.some(m=>m.st==='G'&&!m.w))return;
+    const T=t.groups.map((_,i)=>tourTable(i).map(r=>r.n)),pairs=t.groups.length===2?[[T[0][0],T[1][1]],[T[1][0],T[0][1]]]:[[T[0][0],T[1][1]],[T[2][0],T[3][1]],[T[1][0],T[0][1]],[T[3][0],T[2][1]]];
+    t.ko.push(pairs.map((x,i)=>({id:'k0_'+i,st:'K',a:x[0],b:x[1],w:null,la:0,lb:0})));
+  }else{
+    const last=t.ko[t.ko.length-1];if(last.some(m=>!m.w))return;
+    if(last.length===1){t.champ=last[0].w;setSay(-1,'Zwycięzca turnieju: '+t.champ+'!');return}
+    const r=t.ko.length,nx=[];for(let i=0;i<last.length;i+=2)nx.push({id:'k'+r+'_'+i/2,st:'K',a:last[i].w,b:last[i+1].w,w:null,la:0,lb:0});
+    t.ko.push(nx);
+  }
+}
+function tourFind(id){const t=S.tour;return t.matches.find(m=>m.id===id)||t.ko.flat().find(m=>m.id===id)}
+function tourPlay(id){const m=tourFind(id);if(!m||m.w)return;S.tour.cur=id;saveTour();newGame(false,[m.a,m.b]);S.match.tid=id;commit()}
+/* wołane z finish(), gdy mecz się skończył */
+function tourResult(){
+  const M=S.match,t=S.tour;if(!t||!M||!M.tid||!M.over)return;const m=tourFind(M.tid);if(!m||m.w)return;
+  const hs=(M.setsToWin||1)>1,src=hs?M.sets:M.wins;m.la=src[m.a]||0;m.lb=src[m.b]||0;m.w=M.winner;t.cur=null;tourAdvance();saveTour();
+}
+function roundName(n){return n===1?'Finał':n===2?'Półfinały':n===4?'Ćwierćfinały':'Runda'}
+function mRow(m){
+  const done=!!m.w,b=(n,s)=>`<span style="${m.w===n?'color:var(--gold);font-weight:700':done?'opacity:.6':''}">${esc(n)}</span>`;
+  return`<div class="row" style="align-items:center;padding:7px 0;border-top:1px solid var(--line)"><div style="flex:1">${b(m.a)} <span class="mut">vs</span> ${b(m.b)}</div>${done?`<b style="font-family:Oswald">${m.la}:${m.lb}</b>`:`<button class="btn sm alt" data-act="t_play" data-v="${m.id}">▶ Graj</button>`}</div>`;
+}
+function vTour(){
+  const t=S.tour;
+  if(!t){const n=S.tourNames.split('\n').map(s=>s.trim()).filter(Boolean);
+    return appBar('🏆 Turniej','home')+`<div class="card"><h3>Format</h3><div class="note" style="margin-top:6px">Jak w Grand Slam of Darts: <b style="color:var(--txt)">grupy po 4 osoby</b>, w grupie każdy gra z każdym. <b style="color:var(--txt)">2 najlepszych</b> z grupy przechodzi do drabinki (przegrany odpada). 8 osób → półfinały, 16 osób → ćwierćfinały. Gra i liczba legów – z ustawień na ekranie głównym.</div></div>
+    <div class="card"><label class="lbl" style="margin-top:0">Gracze – jeden w linii (8 albo 16)</label><textarea data-act2="tourNames" rows="9" placeholder="Kuba&#10;Ola&#10;Marek&#10;...">${esc(S.tourNames)}</textarea>
+    <div class="mut" style="margin:6px 0">Wpisano: <b style="color:var(--txt)">${n.length}</b></div>
+    <button class="btn pri full" data-act="t_new" ${n.length===8||n.length===16?'':'disabled'}>🎲 Losuj grupy i zaczynamy</button></div>`}
+  let h=appBar('🏆 Turniej','home');
+  if(t.champ)h+=`<div class="card" style="text-align:center"><div class="trophy">🏆</div><h2 style="margin:4px 0">${esc(t.champ)}</h2><div class="mut">Zwycięzca turnieju</div></div>`;
+  [...t.ko].reverse().forEach(r=>h+=`<div class="card"><h3>${roundName(r.length)}</h3>${r.map(mRow).join('')}</div>`);
+  t.groups.forEach((g,gi)=>{const tb=tourTable(gi);
+    h+=`<div class="card"><h3>Grupa ${GL[gi]}</h3><table style="margin:6px 0"><tr class="mut" style="font-size:11px"><td>#</td><td>Gracz</td><td>M</td><td>W</td><td>+/- legi</td></tr>${tb.map((r,i)=>`<tr style="${i<2?'color:var(--gold)':''}"><td>${i+1}.</td><td><b>${esc(r.n)}</b></td><td>${r.m}</td><td>${r.w}</td><td>${r.ld>0?'+':''}${r.ld}</td></tr>`).join('')}</table>${t.matches.filter(m=>m.g===gi).map(mRow).join('')}</div>`});
+  return h+`<button class="btn full" data-act="t_reset">🗑 Zakończ i usuń turniej</button>`;
+}
+document.addEventListener('input',e=>{if(e.target.dataset.act2==='tourNames'){S.tourNames=e.target.value;const n=S.tourNames.split('\n').map(s=>s.trim()).filter(Boolean).length;const b=document.querySelector('[data-act="t_new"]');if(b)b.disabled=!(n===8||n===16);const m=b&&b.previousElementSibling;if(m)m.innerHTML='Wpisano: <b style="color:var(--txt)">'+n+'</b>'}});
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act^="t_"],[data-act="tour"]');if(!b||b.disabled)return;const a=b.dataset.act;
+  if(a==='tour'){S.modal=null;S.screen='tour'}
+  else if(a==='t_new'){const n=[...new Set(S.tourNames.split('\n').map(s=>s.trim()).filter(Boolean))];if(n.length!==8&&n.length!==16){alert('Imiona muszą być różne – potrzeba 8 albo 16.');return}tourCreate(n)}
+  else if(a==='t_play'){tourPlay(b.dataset.v);return render()}
+  else if(a==='t_reset'){if(!confirm('Usunąć turniej?'))return;S.tour=null;LS.del('darts_tour')}
+  render();
+});
 
 /* ---------- zdarzenia ---------- */
 document.addEventListener('input',e=>{
@@ -997,6 +1095,7 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',e=>{
   const k=e.target.dataset.act2;if(k==='theme'){S.cfg.theme=e.target.value;saveCfg();applyTheme();render()}
   else if(k==='voiceMode'){S.cfg.voiceMode=e.target.value;saveCfg()}
+  else if(k==='voiceURI'||k==='rate'){S.cfg[k]=k==='rate'?+e.target.value:e.target.value;saveCfg();speak('Teraz Kuba. Zostało czterdzieści, zamykasz: double dwadzieścia')}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='txt'){e.preventDefault();doTxt()}if(e.key==='Enter'&&e.target.id==='joincode'){e.preventDefault();joinRoom(e.target.value)}});
 function doTxt(){const v=S.txt.trim();if(!v)return;S.txt='';handleText(v,true)}
@@ -1018,6 +1117,7 @@ document.addEventListener('click',e=>{
     case'clearrank':S.rank=[];LS.set('darts_rank',[]);break;
     case'dout':S.cfg.doubleOut=!S.cfg.doubleOut;saveCfg();syncLobby();break;
     case'speakT':S.cfg.speak=!S.cfg.speak;saveCfg();break;
+    case'callerT':S.cfg.caller=!S.cfg.caller;saveCfg();break;
     case'go':newGame(false);break;
     case'resume':{const st=S.saved;S.match=st.match||{id:'x'+Date.now(),toWin:1,wins:{},over:false,leg:1};S.game=st.game;S.hist=st.hist||[];S.lastMsg=st.last||'';S.saved=null;S.screen='game';break}
     case'mod':if(canThrow())g.mod=g.mod===+v?1:+v;break;
