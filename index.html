@@ -662,14 +662,14 @@ function gamesFor(mode){
 }
 function winsMap(){const w={},t=curType();S.session.forEach(x=>{if(x.type===t&&x.winner!=null&&!x.tie){const n=x.players[x.winner].name;w[n]=(w[n]||0)+1}});return w}
 function stats(games,name){
-  const s={hits:{},darts:0,scored:0,turns:0,best:0,n180:0,n140:0,n100:0,bust:0,wins:0,coHigh:0,legs:0,sh:0,hit:0};
+  const s={hits:{},darts:0,scored:0,turns:0,best:0,n180:0,n140:0,n100:0,n80:0,bust:0,wins:0,coHigh:0,legs:0,sh:0,hit:0};
   for(const g of games)g.players.forEach((p,i)=>{
     if(name&&p.name!==name)return;
     s.legs++;if(g.winner===i&&!g.tie)s.wins++;
     for(const t of p.turns){
       s.turns++;s.darts+=t.darts.length;s.scored+=t.total;if(t.bust)s.bust++;if(t.sh)s.sh++;
       if(t.total>s.best)s.best=t.total;
-      if(t.total===180)s.n180++;else if(t.total>=140)s.n140++;else if(t.total>=100)s.n100++;
+      if(t.total===180)s.n180++;else if(t.total>=140)s.n140++;else if(t.total>=100)s.n100++;else if(t.total>=80)s.n80++;
       if(t.co&&t.total>s.coHigh)s.coHigh=t.total;
       for(const d of t.darts){s.hits[d.k]=(s.hits[d.k]||0)+1;if(d.k!=='M')s.hit++}
     }
@@ -947,8 +947,8 @@ function vStats(){
   h+=`<div class="card"><h3>Gracze</h3><div class="tw"><table>`;
   if(sh){h+=`<tr><th>Gracz</th><th>Pkt</th><th>Traf.</th><th>Najl. tura</th><th>Szanghaj</th><th>Lotki</th><th>Wygr.</th></tr>`;
     per.forEach(({n,s})=>h+=`<tr><td><span class="dot" style="background:${col(n)}"></span><b>${esc(n)}</b></td><td>${s.scored}</td><td>${s.hitPct}%</td><td>${s.best}</td><td>${s.sh}</td><td>${s.darts}</td><td>${s.wins}</td></tr>`)}
-  else{h+=`<tr><th>Gracz</th><th>Śr.</th><th>Max</th><th>180</th><th>140+</th><th>100+</th><th>Lotki</th><th>Bust</th><th>Wygr.</th></tr>`;
-    per.forEach(({n,s})=>h+=`<tr><td><span class="dot" style="background:${col(n)}"></span><b>${esc(n)}</b></td><td>${s.avg.toFixed(1)}</td><td>${s.best}</td><td>${s.n180}</td><td>${s.n140}</td><td>${s.n100}</td><td>${s.darts}</td><td>${s.bust}</td><td>${s.wins}</td></tr>`)}
+  else{h+=`<tr><th>Gracz</th><th>Śr.</th><th>Max</th><th>180</th><th>140+</th><th>100+</th><th>80+</th><th>Lotki</th><th>Bust</th><th>Wygr.</th></tr>`;
+    per.forEach(({n,s})=>h+=`<tr><td><span class="dot" style="background:${col(n)}"></span><b>${esc(n)}</b></td><td>${s.avg.toFixed(1)}</td><td>${s.best}</td><td>${s.n180}</td><td>${s.n140}</td><td>${s.n100}</td><td>${s.n80}</td><td>${s.darts}</td><td>${s.bust}</td><td>${s.wins}</td></tr>`)}
   h+=`</table></div></div>`;
   const shown=S.statPlayer?per.filter(x=>x.n===S.statPlayer):per;
   const sets=shown.map(x=>({color:col(x.n),hits:x.s.hits}));
