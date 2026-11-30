@@ -206,12 +206,25 @@ body.ingame #app{padding-bottom:calc(16px + env(safe-area-inset-bottom))}
 .vrow .btn{height:46px;padding:0 16px}
 .heard1{font-size:11.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:14px;margin-top:-2px}
 @media (max-height:640px){.gs .pl .meta{display:none}.gs .lt{display:none}.kp .mod{padding:6px 0}}
+#vids{position:fixed;right:8px;top:calc(56px + env(safe-area-inset-top));z-index:7;display:flex;flex-direction:column;align-items:flex-end;gap:6px;pointer-events:none}
+#vids[hidden]{display:none}
+.vt{position:relative;width:27vw;max-width:120px;touch-action:none;aspect-ratio:3/4;background:#000;border-radius:12px;overflow:hidden;box-shadow:0 6px 18px rgba(0,0,0,.5);border:2px solid var(--line);pointer-events:auto;transition:width .2s}
+.vt.big{width:72vw;max-width:420px}
+.vt.self{width:17vw;max-width:80px}
+.vt video{width:100%;height:100%;object-fit:cover;display:block}
+.vt.mirror video{transform:scaleX(-1)}
+.vt .vn{position:absolute;left:6px;bottom:4px;font-size:11px;font-weight:700;color:#fff;text-shadow:0 1px 3px #000}
+.vt .vs{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:12px;color:#ddd;text-align:center;padding:4px}
+.vt .vs:empty{display:none}
+.vflip{position:absolute;right:4px;top:4px;width:28px;height:28px;border-radius:50%;background:rgba(0,0,0,.55);font-size:14px;padding:0}
+.camib.on{background:var(--grn)}
 </style>
 </head>
 <body data-t="dark">
 <div id="app"></div>
 <div class="flash" id="flash"></div>
 <div class="said" id="said"></div>
+<div id="vids" hidden></div>
 <script>
 /* =====================================================================
    FIREBASE (gra przez internet). Wklej tu swoją konfigurację z konsoli
@@ -399,6 +412,7 @@ function nextName(){
 }
 /* cofnij całą turę: bieżącą (jeśli zaczęta) albo poprzednią */
 function undoTurn(){
+  S.pending=null;
   if(!S.hist.length){S.heard='Nie ma czego cofać.';render();return}
   unwin();
   let h;do{h=JSON.parse(S.hist.pop());S.game=h.g;S.lastMsg=h.last}while(S.hist.length&&S.game.turn.length>0);
@@ -425,7 +439,7 @@ const norm=t=>t.toLowerCase().replace(/ł/g,'l').normalize('NFD').replace(/[̀-�
 const wset=a=>new Set(a.split(' '));
 const M3=wset('pel trzykrotny trzykrotna potrojnie triple tripel trypel tryple tripple potrojne potrojny potrojna trzykrotne treble t'),M2=wset('double dabl debel dubel podwojne podwojny podwojna d'),M1=wset('single singel singiel syngiel pojedyncze pojedynczy');
 const BULL=wset('bull bul bulls bullseye srodek srodka bula'),OUT=wset('outer zewnetrzny'),MISS=wset('zero pudlo pudla pudel miss nic');
-const NUM={jeden:1,jedynka:1,jedna:1,dwa:2,dwie:2,dwojka:2,trzy:3,trojka:3,cztery:4,czworka:4,piec:5,piatka:5,szesc:6,szostka:6,siedem:7,siodemka:7,osiem:8,osemka:8,dziewiec:9,dziewiatka:9,dziesiec:10,dziesiatka:10,
+const NUM={trzydziesci:30,czterdziesci:40,piecdziesiat:50,piecdziesiont:50,szescdziesiat:60,szejdziesiat:60,jeden:1,jedynka:1,jedna:1,dwa:2,dwie:2,dwojka:2,trzy:3,trojka:3,cztery:4,czworka:4,piec:5,piatka:5,szesc:6,szostka:6,siedem:7,siodemka:7,osiem:8,osemka:8,dziewiec:9,dziewiatka:9,dziesiec:10,dziesiatka:10,
  jedenascie:11,dwanascie:12,trzynascie:13,czternascie:14,pietnascie:15,szesnascie:16,siedemnascie:17,osiemnascie:18,dziewietnascie:19,dwadziescia:20,dwiadziescia:20,dwadziesci:20,dwudziestka:20};
 function splitNum(w){ // "2020" -> 20,20 ; "602019" -> 60,20,19
   const out=[];let i=0;
@@ -435,6 +449,7 @@ function splitNum(w){ // "2020" -> 20,20 ; "602019" -> 60,20,19
   return out;
 }
 function parse(text){
+  let dropped=0;
   const tk=norm(text).replace(/[×*]/g,' x ').replace(/(\d)x(\d)/g,'$1 x $2').replace(/(\d)([a-z])/g,'$1 $2').replace(/\b([tds])\s+(\d)/g,'$1$2').split(/[^a-z0-9]+/).filter(Boolean),out=[];let m=0;
   const numOf=w=>/^\d+$/.test(w)?+w:(w in NUM?NUM[w]:null);
   for(let i=0;i<tk.length;i++){
@@ -453,18 +468,61 @@ function parse(text){
     else if(/^\d+$/.test(w)){
       k=+w;
       if(k>60&&k!==0){const parts=splitNum(w);if(parts.length>1){tk.splice(i+1,0,...parts.slice(1));k=+parts[0]}}
-      if(k>20&&k!==25&&k!==50&&!m){if(k<=60&&k%3===0){mu=3;k=k/3}else if(k<=40&&k%2===0){mu=2;k=k/2}}
     }
-    else if(w in NUM)k=NUM[w];
-    if(k===null)continue;
+    else if(w in NUM){k=NUM[w];if(k>=30&&k%10===0&&k<=60){const u=numOf(tk[i+1]||'');if(u!==null&&u>=1&&u<=9){k+=u;i++}}}
+    if(k===null){if(/\d/.test(w))dropped++;continue}
+    if(k>20&&k!==25&&k!==50&&!mm){if(k<=60&&k%3===0){mu=3;k=k/3}else if(k<=40&&k%2===0){mu=2;k=k/2}else{dropped++;m=0;continue}}
     if(k===20&&!mm&&(tk[i+1]==='piec'||tk[i+1]==='5')){k=25;i++}
     if(k===50){out.push({b:25,m:2});m=0;continue}
     if(k===25){out.push({b:25,m:mu===2?2:1});m=0;continue}
     if(k===0){out.push({b:0,m:1});m=0;continue}
-    if(k>=1&&k<=20)out.push({b:k,m:mu});
+    if(k>=1&&k<=20)out.push({b:k,m:mu});else dropped++;
     m=0;
   }
-  return out.slice(0,3);
+  const r=out.slice(0,3);r.dropped=dropped;r.over=out.length>3;return r;
+}
+const dLab=x=>x.b===0?'Pudło':x.b===25?(x.m===2?'Bull':'25'):(x.m===3?'T':x.m===2?'D':'')+x.b;
+const dVal=x=>x.b===25&&x.m===2?50:x.b*x.m;
+const dSay=x=>x.b===0?'pudło':x.b===25?(x.m===2?'bull':'dwadzieścia pięć'):(x.m===3?'triple ':x.m===2?'double ':'')+x.b;
+/* czy rozpoznanie jest niepewne? – wtedy apka pyta o potwierdzenie */
+function unsure(alts,best,d){
+  if(d.dropped>0||d.over)return true;
+  const bc=(alts.find(a=>a.t===best)||{}).c||0;
+  if(bc>0&&bc<0.55)return true;
+  const labs=[...new Set(alts.slice(0,4).map(a=>parse(a.t)).filter(x=>x.length).map(x=>x.map(dLab).join(' ')))];
+  return labs.length>1&&!(bc>=0.85);
+}
+function askConfirm(alts,best){
+  const seen=new Set(),opts=[];
+  [best,...alts.map(a=>a.t)].forEach(t=>{const d=parse(t);if(!d.length)return;const k=d.map(dLab).join(' ');if(seen.has(k))return;seen.add(k);opts.push({darts:d.map(x=>({b:x.b,m:x.m})),lab:d.map(dLab).join(' · '),sum:d.reduce((a,x)=>a+dVal(x),0)})});
+  S.pending={opts:opts.slice(0,3),heard:best};
+  S.heard='🤔 Słyszę: „'+esc(best.trim())+'” – potwierdź';
+  render();speak('Czy '+opts[0].darts.map(dSay).join(', ')+'?');
+}
+function confirmPending(i){const p=S.pending;if(!p)return;S.pending=null;const o=p.opts[i];if(!o)return;S.heard='✅ '+o.lab;applyDarts(o.darts)}
+function cancelPending(){S.pending=null;S.heard='Dobrze – powiedz rzuty jeszcze raz albo wpisz je przyciskami.';render()}
+function handleVoice(alts){
+  if(mute)return;
+  const best=bestAlt(alts.map(a=>a.t)),nt=norm(best);
+  if(S.pending){
+    if(/\b(tak|dobrze|zgadza|zgoda|ok|okej|okay|potwierdzam|jest)\b/.test(nt)&&!parse(best).length){confirmPending(0);return}
+    if(/\b(nie|anuluj|zle)\b/.test(nt)&&!parse(best).length){cancelPending();return}
+    S.pending=null;
+  }
+  if(S.cfg.ask!==false&&S.screen==='game'&&S.game&&!S.game.bullPending&&canThrow()&&!/\b(cofn|cofa|popraw|blad|dalej|nastepny)/.test(nt)){
+    let t=best;if(S.cfg.voiceMode==='cmd'){const i=nt.indexOf('wynik');if(i<0)return;t=nt.slice(i+5)}
+    const d=parse(t);if(d.length&&unsure(alts,best,d)){askConfirm(alts,t);return}
+    handleText(t,false,true);return;
+  }
+  handleText(best);
+}
+function vPending(){
+  const p=S.pending;
+  return`<div class="modal"><div class="box"><div style="font-size:44px">🤔</div><h2 style="margin:4px 0">Dobrze słyszę?</h2>
+  <div class="mut" style="font-size:13px">Usłyszałem: „${esc(p.heard)}”</div>
+  <div style="display:grid;gap:8px;margin-top:14px">${p.opts.map((o,i)=>`<button class="btn ${i===0?'alt':''}" style="font-size:19px;padding:14px;font-family:Oswald;letter-spacing:.5px" data-act="pendok" data-v="${i}">${i===0?'✅ ':''}${o.lab} <span style="opacity:.75">= ${o.sum}</span></button>`).join('')}</div>
+  <button class="btn full" data-act="pendno">❌ Nie – powiem jeszcze raz</button>
+  <div class="note" style="margin-top:10px">Możesz też powiedzieć <b>„tak”</b> albo <b>„nie”</b>.</div></div></div>`;
 }
 // z kilku wersji tego, co usłyszał Google, wybierz tę z największą liczbą rzutów i mnożników (triple/double)
 function bestAlt(alts){
@@ -483,12 +541,12 @@ function applyDarts(darts){
   render();
 }
 let mute=false;
-function handleText(t,typed){
+function handleText(t,typed,noCmd){
   if(!typed&&mute)return;
   const nt=norm(t);
   if(S.screen==='game'&&S.game&&/\b(cofn|cofa|popraw|blad|zle)/.test(nt)){S.heard='Słyszę: „'+esc(t.trim())+'”';undoTurn();return}
   if(S.screen==='game'&&S.game&&/\b(dalej|nastepny|koniec tury)\b/.test(nt)&&!parse(t).length){S.heard='Słyszę: „'+esc(t.trim())+'” → reszta lotek to pudła';skip();return}
-  if(!typed&&S.cfg.voiceMode==='cmd'){const n=norm(t),i=n.indexOf('wynik');if(i<0)return;t=n.slice(i+5)}
+  if(!typed&&!noCmd&&S.cfg.voiceMode==='cmd'){const n=norm(t),i=n.indexOf('wynik');if(i<0)return;t=n.slice(i+5)}
   if(S.screen!=='game'||!S.game){return}
   if(S.game.bullPending){const nt2=norm(t);const i=S.game.players.findIndex(p=>{const n=norm(p.name).trim();return n&&nt2.includes(n)});
     S.heard='Słyszę: „'+esc(t.trim())+'”'+(i<0?' – powiedz imię gracza, który był najbliżej bulla':'');if(i>=0)chooseBull(i);else render();return}
@@ -504,7 +562,7 @@ function micToggle(){
   if(!rec){
     rec=new SR();rec.lang='pl-PL';rec.interimResults=false;rec.maxAlternatives=5;rec.continuous=false;
     rec.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){if(!e.results[i].isFinal)continue;
-      const alts=[...e.results[i]].map(a=>a.transcript);handleText(bestAlt(alts))}};
+      handleVoice([...e.results[i]].map(a=>({t:a.transcript,c:a.confidence||0})))}};
     rec.onend=()=>{if(S.micOn&&!speaking)setTimeout(()=>{if(S.micOn&&!speaking)try{rec.start()}catch(e){}},150)};
     rec.onerror=e=>{if(e.error==='no-speech'||e.error==='aborted')return;
       S.heard=e.error==='not-allowed'||e.error==='service-not-allowed'?'Brak dostępu do mikrofonu. Otwórz apkę z linku GitHub w Chrome i zezwól na mikrofon.':'Błąd mikrofonu: '+e.error;
@@ -588,13 +646,20 @@ function getDB(){
     .catch(e=>{fbLoading=null;throw e});
   return fbLoading;
 }
-function makeFakeDB(){ // atrapa do testów – dane tylko w tej karcie
-  const root={},subs=[];
+function makeFakeDB(){ // atrapa do testów – dane w pamięci przeglądarki, wspólne dla kart na tym telefonie
+  const K='darts_fakedb';let subs=[];
+  const load=()=>{try{return JSON.parse(localStorage.getItem(K)||'{}')}catch(e){return{}}};
+  let root=load();
+  const fire=()=>subs.slice().forEach(s=>s.f());
+  window.addEventListener('storage',e=>{if(e.key===K){root=load();fire()}});
   const get=p=>p.split('/').reduce((o,k)=>o==null?undefined:o[k],root);
-  const put=(p,v)=>{const k=p.split('/'),last=k.pop();let o=root;for(const x of k){if(typeof o[x]!=='object'||o[x]===null)o[x]={};o=o[x]}o[last]=JSON.parse(JSON.stringify(v));subs.forEach(f=>f())};
+  const put=(p,v)=>{root=load();const k=p.split('/'),last=k.pop();let o=root;for(const x of k){if(typeof o[x]!=='object'||o[x]===null)o[x]={};o=o[x]}
+    if(v==null)delete o[last];else o[last]=JSON.parse(JSON.stringify(v));try{localStorage.setItem(K,JSON.stringify(root))}catch(e){}fire()};
   return{ref:p=>({key:p.split('/').pop(),set:v=>{put(p,v);return Promise.resolve()},
     once:()=>{const v=get(p);return Promise.resolve({exists:()=>v!=null,val:()=>v})},
-    on:(_,cb)=>{const f=()=>{const v=get(p);cb({val:()=>v==null?null:JSON.parse(JSON.stringify(v))})};subs.push(f);f()},off:()=>{}})};
+    on:(_,cb)=>{const f=()=>{const v=get(p);cb({val:()=>v==null?null:JSON.parse(JSON.stringify(v))})};subs.push({p,cb,f});f();return cb},
+    off:(_,cb)=>{subs=subs.filter(s=>!(s.p===p&&(!cb||s.cb===cb)))},
+    onDisconnect:()=>({remove:()=>Promise.resolve()})})};
 }
 function roomPayload(){return{d:JSON.stringify({room:S.room,game:S.game,match:S.match,hist:S.hist.slice(-40),session:S.session.slice(-30),last:S.lastMsg,say:S.say}),t:Date.now()}}
 function pushRoom(){if(roomRef)roomRef.set(roomPayload()).catch(e=>{S.err='Błąd zapisu: '+e.message;render()})}
@@ -625,7 +690,7 @@ async function joinRoom(code){
 }
 function listen(){
   LS.set('darts_room',{code:S.online.code,me:S.online.me,test:testDB});
-  lastSay=null;
+  lastSay=null;rtcStart();
   roomRef.on('value',sn=>{
     const v=sn.val();if(!v||!S.online)return;const st=JSON.parse(v.d);
     S.room=st.room;S.game=st.game;S.match=st.match||null;
@@ -637,12 +702,94 @@ function listen(){
     handleSay();render();
   });
 }
+/* ---------- kamera w grze online: WebRTC telefon↔telefon, Firebase tylko łączy (rtc/KOD) ---------- */
+const ICE={iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302']}]};
+const V={stream:null,facing:'environment',out:{},inn:{},ref:null,cb:null,on:false,big:null,el:{}};
+function vRef(p){return db.ref('rtc/'+S.online.code+(p?'/'+p:''))}
+function others(){return((S.room&&S.room.names)||[]).map((_,i)=>i).filter(i=>S.online&&i!==S.online.me)}
+function closePc(o){try{o.pc.close()}catch(e){}}
+function addCands(o,c){if(!c)return;Object.keys(c).forEach(k=>{if(o.applied.has(k))return;o.applied.add(k);o.pc.addIceCandidate(c[k]).catch(()=>{})})}
+async function getCam(){return navigator.mediaDevices.getUserMedia({video:{facingMode:V.facing,width:{ideal:480},height:{ideal:360},frameRate:{ideal:15,max:20}},audio:false})}
+async function camToggle(){
+  if(V.on){camStop();return}
+  if(!S.online){return}
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.RTCPeerConnection){S.heard='Ta przeglądarka nie obsługuje kamery – użyj Chrome z linku GitHub.';render();return}
+  try{V.stream=await getCam()}catch(e){S.heard='📹 Brak dostępu do kamery ('+esc(e.name||e.message)+'). Stuknij 🔒 obok adresu → Uprawnienia → Aparat → Zezwól.';render();return}
+  V.on=true;others().forEach(j=>camCall(j));vidsRender();render();
+}
+async function camFlip(){
+  if(!V.on)return;V.facing=V.facing==='user'?'environment':'user';
+  try{const ns=await getCam(),nt=ns.getVideoTracks()[0];
+    Object.values(V.out).forEach(o=>{const sd=o.pc.getSenders().find(x=>x.track&&x.track.kind==='video');if(sd)sd.replaceTrack(nt)});
+    V.stream.getTracks().forEach(t=>t.stop());V.stream=ns;if(V.el.self)V.el.self.querySelector('video').srcObject=ns;vidsRender();
+  }catch(e){V.facing=V.facing==='user'?'environment':'user'}
+}
+async function camCall(j){
+  const key=S.online.me+'_'+j;if(V.out[j])closePc(V.out[j]);
+  const pc=new RTCPeerConnection(ICE),o={pc,key,n:0,applied:new Set(),t:Date.now(),q:[],ready:false};V.out[j]=o;
+  V.stream.getTracks().forEach(t=>pc.addTrack(t,V.stream));
+  const sendC=c=>vRef(key+'/co/'+(o.n++)).set(c);
+  pc.onicecandidate=e=>{if(!e.candidate)return;const c=e.candidate.toJSON();if(o.ready)sendC(c);else o.q.push(c)};
+  try{const off=await pc.createOffer();await pc.setLocalDescription(off);
+    await vRef(key).set({offer:{type:off.type,sdp:off.sdp},t:o.t});
+    try{vRef(key).onDisconnect().remove()}catch(e){}
+    o.ready=true;o.q.forEach(sendC);o.q=[];
+  }catch(e){}
+}
+function camStop(){
+  V.on=false;if(V.stream)V.stream.getTracks().forEach(t=>t.stop());V.stream=null;
+  Object.values(V.out).forEach(o=>{closePc(o);try{vRef(o.key).set(null)}catch(e){}});V.out={};vidsRender();render();
+}
+function newInbound(a,key,n){
+  const pc=new RTCPeerConnection(ICE),o={pc,key,t:n.t,applied:new Set(),n:0,stream:null,state:'new'};
+  pc.ontrack=e=>{o.stream=e.streams[0]||new MediaStream([e.track]);vidsRender()};
+  pc.onicecandidate=e=>{if(e.candidate)vRef(key+'/ca/'+(o.n++)).set(e.candidate.toJSON())};
+  pc.onconnectionstatechange=()=>{o.state=pc.connectionState;vidsRender()};
+  (async()=>{await pc.setRemoteDescription(n.offer);o.rd=true;addCands(o,n.co);const ans=await pc.createAnswer();await pc.setLocalDescription(ans);
+    await vRef(key+'/answer').set({type:ans.type,sdp:ans.sdp,at:Date.now()})})().catch(()=>{o.state='failed';vidsRender()});
+  return o;
+}
+function rtcSync(all){
+  if(!S.online)return;all=all||{};const me=S.online.me;
+  Object.keys(V.out).forEach(j=>{const o=V.out[j],n=all[o.key];if(!n)return;
+    if(n.answer&&!o.answerAt){o.answerAt=n.answer.at;o.pc.setRemoteDescription({type:n.answer.type,sdp:n.answer.sdp}).then(()=>{o.rd=true;addCands(o,n.ca)}).catch(()=>{})}
+    else if(n.answer&&n.answer.at!==o.answerAt){camCall(+j);return}
+    if(o.rd)addCands(o,n.ca)});
+  if(V.on)others().forEach(j=>{if(!V.out[j])camCall(j)});
+  Object.keys(all).forEach(key=>{const[a,b]=key.split('_').map(Number);const n=all[key];if(b!==me||!n||!n.offer)return;
+    let o=V.inn[a];if(!o||o.t!==n.t){if(o)closePc(o);o=V.inn[a]=newInbound(a,key,n);vidsRender()}else if(o.rd)addCands(o,n.co)});
+  Object.keys(V.inn).forEach(a=>{if(!all[a+'_'+me]){closePc(V.inn[a]);delete V.inn[a];vidsRender()}});
+}
+function rtcStart(){if(!db||!S.online||V.ref)return;V.ref=vRef();V.cb=V.ref.on('value',sn=>rtcSync(sn.val()))}
+function rtcEnd(){if(V.on)camStop();Object.values(V.inn).forEach(closePc);V.inn={};if(V.ref){try{V.ref.off('value',V.cb)}catch(e){}}V.ref=null;V.cb=null;vidsRender()}
+function vidsRender(){
+  const box=$('vids');if(!box)return;
+  const show=!!S.online&&(S.screen==='game'||S.screen==='lobby')&&!S.modal;
+  const tiles=[];
+  Object.keys(V.inn).forEach(a=>{const o=V.inn[a];tiles.push({id:'in'+a,name:(S.room&&S.room.names[a])||'?',o})});
+  if(V.on)tiles.push({id:'self',name:'Ty',self:true});
+  const ids=new Set(tiles.map(t=>t.id));
+  Object.keys(V.el).forEach(id=>{if(!ids.has(id)){V.el[id].remove();delete V.el[id]}});
+  tiles.forEach(t=>{
+    let el=V.el[t.id];
+    if(!el){el=document.createElement('div');el.className='vt'+(t.self?' self':'');el.innerHTML='<video autoplay playsinline muted></video><span class="vn"></span>'+(t.self?'<button class="vflip" data-act="camflip" aria-label="Zmień kamerę">🔄</button>':'<span class="vs"></span>');
+      if(!t.self){el.dataset.act='vbig';el.dataset.v=t.id}box.appendChild(el);V.el[t.id]=el}
+    const vid=el.querySelector('video'),st=t.self?V.stream:t.o.stream;
+    if(st&&vid.srcObject!==st){vid.srcObject=st;vid.play().catch(()=>{})}
+    el.querySelector('.vn').textContent=t.name;
+    el.classList.toggle('mirror',!!t.self&&V.facing==='user');
+    el.classList.toggle('big',V.big===t.id);
+    if(!t.self){const s=el.querySelector('.vs');s.textContent=t.o.state==='failed'?'❌ brak połączenia':(!t.o.stream||t.o.state==='connecting'||t.o.state==='new'?'łączę…':'')}
+  });
+  box.hidden=!show||!tiles.length;
+}
 function roomCfg(){return{mode:S.cfg.mode,start:S.cfg.start,doubleOut:S.cfg.doubleOut,rounds:S.cfg.rounds,legs:S.cfg.legs||1,sets:S.cfg.sets||1,bull:S.cfg.bull||'match'}}
 function syncLobby(){if(S.screen==='lobby'&&S.online&&S.online.me===0&&S.room){S.room.cfg=roomCfg();pushRoom()}}
 function startOnline(){
   Object.assign(S.cfg,S.room.cfg);S.room.phase='game';newGame(false,S.room.names.slice());
 }
 function leaveRoom(){
+  rtcEnd();
   if(roomRef&&roomRef.off)try{roomRef.off()}catch(e){}
   roomRef=null;S.online=null;S.room=null;S.game=null;S.hist=[];S.modal=null;LS.del('darts_room');
   const st=LS.get('darts_state');S.session=st&&st.session||[];S.screen='home';render();
@@ -783,7 +930,8 @@ function vOnline(){
 function cfgText(c){return((c.bull||'match')!=='off'?'🎯 ':'')+(c.mode==='sh'?'Szanghaj · '+c.rounds+' rund':c.start+' · '+(c.doubleOut?'Double Out':'Single Out'))+((c.sets||1)>1?' · do '+c.sets+' '+plSet(c.sets)+', set do '+(c.legs||1)+' '+plLeg(c.legs||1):(c.legs||1)>1?' · do '+c.legs+' wygranych legów':'')}
 function vLobby(){
   const r=S.room,host=S.online.me===0;
-  return appBar('🌐 Pokój','',`<button class="btn sm" data-act="leave">Wyjdź</button>`)+
+  return appBar('🌐 Pokój','',`<button class="ib camib ${V.on?'on':''}" data-act="cam" aria-label="Kamera">📹</button><button class="btn sm" data-act="leave">Wyjdź</button>`)+
+  `<div class="note" style="margin:-2px 4px 10px">📹 – włącz kamerę, żeby inni widzieli, jak rzucasz (postaw telefon tak, żeby było widać tarczę).</div>`+
   `<div class="card" style="text-align:center"><div class="mut">Kod pokoju – podaj znajomym</div><div class="code">${S.online.code}</div>
   <div class="mut" style="font-size:13px">${cfgText(r.cfg)}</div></div>
   <div class="card"><h3>Gracze (${r.names.length}/4)</h3>
@@ -810,6 +958,7 @@ function vOpts(){
   <div class="card"><h3>🎤 Głos</h3>
     <label class="lbl">Rozpoznawanie rzutów</label>
     <select data-act2="voiceMode"><option value="free" ${c.voiceMode==='free'?'selected':''}>od razu – mówisz same rzuty</option><option value="cmd" ${c.voiceMode==='cmd'?'selected':''}>dopiero po słowie „wynik”</option></select>
+    <div class="toggle" data-act="askT"><div><b>Pytaj, gdy nie jestem pewny</b><div class="mut" style="font-size:12px">pokaże „Dobrze słyszę?” – potwierdzasz „tak” albo poprawiasz</div></div><div class="sw ${c.ask!==false?'on':''}"></div></div>
     <div class="toggle" data-act="speakT"><div><b>Czytaj wynik tury na głos</b><div class="mut" style="font-size:12px">„Razem 60”, „Bust”, „Wygrywa…”</div></div><div class="sw ${c.speak?'on':''}"></div></div>
     <div class="toggle" data-act="callerT"><div><b>Styl sędziego</b><div class="mut" style="font-size:12px">„Teraz Kuba. Zostało 40, zamykasz: double 20”</div></div><div class="sw ${c.caller?'on':''}"></div></div>
     ${plVoices().length>1?`<label class="lbl">Głos lektora</label><select data-act2="voiceURI">${plVoices().map(v=>`<option value="${esc(v.voiceURI)}" ${(pickVoice()||{}).voiceURI===v.voiceURI?'selected':''}>${esc(v.name)}</option>`).join('')}</select>`:''}
@@ -844,9 +993,9 @@ function vGame(){
   return`<div class="gs">`+(isSh(g)?vGameSh(lock):vGameX(lock))+
   `</div><div class="vbox"><div class="mut" style="font-size:12px;margin:0 2px 6px">⬇ Głos i wpisywanie</div><div class="vrow"><button class="micb ${S.micOn?'on':''}" data-act="mic" aria-label="Mikrofon">${S.micOn?'🎙':'🎤'}</button><input class="txt" id="txt" data-act2="txt" placeholder="${S.micOn?'Słucham… mów rzuty':'albo wpisz: t20 20 d16'}" value="${esc(S.txt)}" autocomplete="off"><button class="btn alt" data-act="txtok">OK</button></div>
    <div class="heard1" style="white-space:normal">${S.heard||''}</div></div>`+
-  (S.modal==='win'?vWin():'')+(S.modal==='leg'?vLeg():'')+(S.modal==='menu'?vMenu():'')+(S.game.bullPending&&S.modal!=='menu'?vBull():'');
+  (S.modal==='win'?vWin():'')+(S.modal==='leg'?vLeg():'')+(S.modal==='menu'?vMenu():'')+(S.game.bullPending&&S.modal!=='menu'?vBull():'')+(S.pending&&!S.modal?vPending():'');
 }
-function topBar(tag){return`<div class="appbar"><button class="ib" data-act="menu" aria-label="Menu">☰</button><span class="tag" style="flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${tag}</span><button class="ib micib ${S.micOn?'on':''}" data-act="mic" aria-label="Mikrofon">${S.micOn?'🎙':'🎤'}</button><button class="ib" data-act="stats" aria-label="Statystyki">📊</button></div>
+function topBar(tag){return`<div class="appbar"><button class="ib" data-act="menu" aria-label="Menu">☰</button><span class="tag" style="flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${tag}</span>${S.online?`<button class="ib camib ${V.on?'on':''}" data-act="cam" aria-label="Kamera">📹</button>`:''}<button class="ib micib ${S.micOn?'on':''}" data-act="mic" aria-label="Mikrofon">${S.micOn?'🎙':'🎤'}</button><button class="ib" data-act="stats" aria-label="Statystyki">📊</button></div>
     ${S.online?`<div class="info">Pokój ${S.online.code} · grasz jako <b>${esc(S.room.names[S.online.me]||'')}</b>${testDB?' · 🧪 test':''}</div>`:''}`}
 const plSet=n=>n===1?'set':n<5?'sety':'setów';
 const plLeg=n=>n===1?'leg':n<5?'legi':'legów';
@@ -1014,6 +1163,7 @@ function render(){
   document.body.classList.toggle('hasnav',nav);document.body.classList.toggle('ingame',sc==='game'&&!!S.game);
   const anim=S._ls!==sc;S._ls=sc;
   a.innerHTML=`<div class="screen${anim?' anim':''}">${html}</div>`+(nav?vNav():'');
+  vidsRender();
   if(anim)window.scrollTo(0,0);
   if(S.tut!=null)a.innerHTML+=vTut();
   if(fid&&$(fid)){const e=$(fid);e.focus();try{e.setSelectionRange(pos,pos)}catch(x){}}
@@ -1100,7 +1250,15 @@ document.addEventListener('change',e=>{
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='txt'){e.preventDefault();doTxt()}if(e.key==='Enter'&&e.target.id==='joincode'){e.preventDefault();joinRoom(e.target.value)}});
 function doTxt(){const v=S.txt.trim();if(!v)return;S.txt='';handleText(v,true)}
 window.addEventListener('error',e=>{S.heard='⚠️ Błąd apki: '+esc(e.message)+' – zrób zrzut ekranu i wyślij Claude.';try{render()}catch(x){}});
+/* okienka kamery można przesuwać palcem; krótkie stuknięcie = powiększ/zmniejsz */
+(function(){const box=$('vids');let st=null;
+  box.addEventListener('pointerdown',e=>{if(!e.target.closest('.vt')||e.target.closest('.vflip'))return;const r=box.getBoundingClientRect();st={x:e.clientX,y:e.clientY,l:r.left,t:r.top,moved:false}});
+  window.addEventListener('pointermove',e=>{if(!st)return;const dx=e.clientX-st.x,dy=e.clientY-st.y;if(!st.moved&&Math.hypot(dx,dy)<8)return;st.moved=true;
+    box.style.left=Math.max(0,Math.min(innerWidth-box.offsetWidth,st.l+dx))+'px';box.style.top=Math.max(0,Math.min(innerHeight-80,st.t+dy))+'px';box.style.right='auto'},{passive:true});
+  window.addEventListener('pointerup',()=>{if(st&&st.moved)V.dragged=Date.now();st=null});
+})();
 document.addEventListener('click',e=>{
+  if(V.dragged&&Date.now()-V.dragged<400&&e.target.closest('#vids'))return;
   const b=e.target.closest('[data-act]');if(!b||b.disabled)return;
   const act=b.dataset.act,v=b.dataset.v,g=S.game;
   switch(act){
@@ -1144,6 +1302,12 @@ document.addEventListener('click',e=>{
     case'tutskip':S.tut=null;LS.set('darts_tut',1);break;
     case'tut':S.tut=0;break;
     case'mictest':micTest();return;
+    case'askT':S.cfg.ask=S.cfg.ask===false;saveCfg();break;
+    case'pendok':confirmPending(+v);return;
+    case'pendno':cancelPending();return;
+    case'cam':camToggle();return;
+    case'camflip':camFlip();return;
+    case'vbig':V.big=V.big===v?null:v;vidsRender();return;
     case'vtest':{const ss=window.speechSynthesis;if(!ss){S.heard='Ta przeglądarka nie umie czytać głosem';break}
       const all=ss.getVoices();const pl=all.filter(v=>/^pl/i.test(v.lang)).length;S.heard='Głosy: '+all.length+', polskie: '+pl+(pl?'':'<br><b style="color:var(--red)">Brak polskiego głosu – telefon nie przeczyta wyniku.</b> Ustawienia → Zarządzanie ogólne → Język → Zamiana tekstu na mowę → Preferowany mechanizm: <b>Usługi mowy Google</b> → ⚙ → Zainstaluj dane głosowe → <b>Polski</b>. Potem zamknij i otwórz Chrome.');const sp=S.cfg.speak;S.cfg.speak=true;speak('Razem sto osiemdziesiąt');S.cfg.speak=sp;break}
     case'fbsave':{const c=parseFbConfig(S.fbText);if(!c){S.err='Nie widzę apiKey i databaseURL – wklej cały fragment firebaseConfig (z databaseURL).';break}LS.set('darts_fb',c);S.err='';S.fbText='';db=null;fbLoading=null;break}
